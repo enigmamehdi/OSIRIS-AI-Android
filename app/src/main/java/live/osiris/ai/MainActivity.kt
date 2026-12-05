@@ -51,6 +51,7 @@ import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
@@ -139,7 +140,7 @@ private fun OsirisApp() {
                 if (style.getLayer("layer-rain") != null) style.removeLayer("layer-rain")
                 if (style.getSource("source-rain") != null) style.removeSource("source-rain")
                 val tile = host.trimEnd('/') + latestPath + "/256/{z}/{x}/{y}/2/1_1.png"
-                style.addSource(RasterSource("source-rain", 256, arrayOf(tile)))
+                style.addSource(RasterSource("source-rain", TileSet("2.2.0", tile), 256))
                 style.addLayer(RasterLayer("layer-rain", "source-rain").withProperties(rasterOpacity(0.72f)))
                 style.getLayer("layer-rain")?.setProperties(
                     visibility(if ("rain" in selected) Property.VISIBLE else Property.NONE)
@@ -334,7 +335,7 @@ private fun OsirisMap(
                             }
                         }
                         val cloudsUrl = "https://nowcoast.noaa.gov/geoserver/satellite/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=global_longwave_imagery_mosaic&STYLES=&FORMAT=image/png&TRANSPARENT=true&WIDTH=256&HEIGHT=256&CRS=EPSG:3857&BBOX={bbox-epsg-3857}"
-                        style.addSource(RasterSource("source-live_clouds", 256, arrayOf(cloudsUrl)))
+                        style.addSource(RasterSource("source-live_clouds", TileSet("2.2.0", cloudsUrl), 256))
                         style.addLayer(RasterLayer("layer-live_clouds", "source-live_clouds").withProperties(rasterOpacity(0.42f)))
                         map.cameraPosition = CameraPosition.Builder()
                             .target(LatLng(25.0, 5.0))
