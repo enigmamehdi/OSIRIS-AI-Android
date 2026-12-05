@@ -96,9 +96,10 @@ private fun OsirisApp() {
                     ("sdk_naval" to FeedResult("sdk_naval", true, "$navalCount naval entities"))
             } },
             onStatus = { status -> scope.launch {
-                if (results["sdk_air"] == null) results = results +
-                    ("sdk_air" to FeedResult("sdk_air", true, status)) +
-                    ("sdk_naval" to FeedResult("sdk_naval", true, status))
+                val available = status.contains("connected", ignoreCase = true) || status.contains("received", ignoreCase = true)
+                results = results +
+                    ("sdk_air" to FeedResult("sdk_air", available, status)) +
+                    ("sdk_naval" to FeedResult("sdk_naval", available, status))
             } }
         )
         onDispose { sdkStream.close() }
