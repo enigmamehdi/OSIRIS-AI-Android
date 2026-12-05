@@ -121,7 +121,7 @@ private fun OsirisApp() {
         }
     }
 
-    LaunchedEffect(results, map) {
+    LaunchedEffect(results, map, selected) {
         val currentMap = map ?: return@LaunchedEffect
         val style = currentMap.style ?: return@LaunchedEffect
         OsirisFeeds.all.forEach { feed ->
@@ -141,8 +141,14 @@ private fun OsirisApp() {
                 val tile = host.trimEnd('/') + latestPath + "/256/{z}/{x}/{y}/2/1_1.png"
                 style.addSource(RasterSource("source-rain", 256, arrayOf(tile)))
                 style.addLayer(RasterLayer("layer-rain", "source-rain").withProperties(rasterOpacity(0.72f)))
+                style.getLayer("layer-rain")?.setProperties(
+                    visibility(if ("rain" in selected) Property.VISIBLE else Property.NONE)
+                )
             }
         }
+        style.getLayer("layer-live_clouds")?.setProperties(
+            visibility(if ("live_clouds" in selected) Property.VISIBLE else Property.NONE)
+        )
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
