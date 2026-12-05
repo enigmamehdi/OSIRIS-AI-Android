@@ -10,6 +10,7 @@ Open-source native Android client for the OSIRIS Intelligence live map.
 - MapLibre Native map with a dark CARTO basemap.
 - Map overlay toggles for the original 14-layer preset.
 - Live data adapters:
+  - SDK Air / SDK Naval — public SSE event stream (shows only entities actually published to the OSIRIS SDK store)
   - Earthquakes — OSIRIS API / USGS
   - Wildfires — OSIRIS API / NASA FIRMS
   - Severe weather events — OSIRIS API / NASA EONET, NOAA/NWS and GDACS
@@ -40,7 +41,7 @@ The exact initial website URL and query are retained:
 | fires | Live hotspot points |
 | weather | Live severe-weather event points |
 | cables | GeoJSON line overlay |
-| sdk_air / sdk_naval | SDK SSE stream not yet connected; depends on external publishers ingesting entities |
+| sdk_air / sdk_naval | Public SDK SSE stream connected; only displays entities when external publishers have ingested them |
 | live_clouds | NOAA satellite WMS raster overlay |
 | wind | NOAA GFS field sampled into map points; animated streamlines not yet implemented |
 | rain | Latest RainViewer raster frame |
