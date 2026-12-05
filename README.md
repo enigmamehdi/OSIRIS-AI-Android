@@ -1,59 +1,80 @@
 # OSIRIS AI for Android
 
-An open-source native Android companion project for the OSIRIS AI live intelligence map.
+Open-source native Android client for the OSIRIS Intelligence live map.
 
-> **Status: early development (0.1.0).** This is an initial Kotlin/Jetpack Compose foundation, not a feature-complete port of the website. It currently provides a native feed dashboard and API request/status layer. Full map rendering is a planned milestone.
+> **Milestone 0.3.0 — active development.** The app now has a native MapLibre map, selectable map layers, live API clients, and an automated debug-APK build. It is not yet a full one-to-one port of every web feature.
 
-## Goals
+## Features in this milestone
 
-- Native Android interface (no WebView wrapper).
-- Preserve the exact requested OSIRIS layer preset.
-- Integrate documented public OSIRIS data endpoints.
-- Add native map rendering and visual layer adapters as source contracts are verified.
-- Keep unsupported layers visibly pending rather than inventing data.
+- Native Kotlin + Jetpack Compose interface (no WebView).
+- MapLibre Native map with a dark CARTO basemap.
+- Map overlay toggles for the original 14-layer preset.
+- Live data adapters:
+  - Earthquakes — OSIRIS API / USGS
+  - Wildfires — OSIRIS API / NASA FIRMS
+  - Severe weather events — OSIRIS API / NASA EONET, NOAA/NWS and GDACS
+  - Public CCTV camera locations — OSIRIS API
+  - Live transit vehicles — OSIRIS API, requested for the visible map bounding box
+  - Undersea cable routes — OSIRIS public GeoJSON data
+  - Wind field — OSIRIS API / NOAA GFS, sampled into map points
+  - Rain radar — OSIRIS API / RainViewer, newest raster frame
+  - Live cloud cover — NOAA/NESDIS WMS raster overlay
+- Initial feed loading, manual refresh, response/error states, and 20-second transit refresh throttling.
+- Custom vector launcher icon and dark splash screen.
+- GitHub Actions debug APK build and artifact upload.
+- Dependabot, bug/feature issue templates, contribution guidance, and third-party attribution notice.
 
 ## Original layer preset
 
+The exact initial website URL and query are retained:
+
 `https://osirisai.live/?layers=transit,cctv_previews,earthquakes,fires,weather,cables,sdk_air,sdk_naval,live_clouds,wind,rain,wind_controls,rain_controls,wind_particles`
 
-## Implemented in this milestone
+## Layer implementation status
 
-- Kotlin + Jetpack Compose native Android app shell.
-- Dark OSIRIS-style feed dashboard.
-- Selection controls for all 14 requested layers.
-- API client for the documented `/api/transit`, `/api/cctv`, `/api/earthquakes`, `/api/fires`, and `/api/weather` endpoints.
-- Request status and manual refresh.
-- Vector launcher and splash artwork.
-- GitHub Actions workflow for building a debug APK.
+| Layer | Current state |
+|---|---|
+| transit | Live vehicle points from the visible map bounding box |
+| cctv_previews | Public camera locations; camera playback not yet implemented |
+| earthquakes | Live event points |
+| fires | Live hotspot points |
+| weather | Live severe-weather event points |
+| cables | GeoJSON line overlay |
+| sdk_air / sdk_naval | SDK SSE stream not yet connected; depends on external publishers ingesting entities |
+| live_clouds | NOAA satellite WMS raster overlay |
+| wind | NOAA GFS field sampled into map points; animated streamlines not yet implemented |
+| rain | Latest RainViewer raster frame |
+| wind_controls / rain_controls | Timeline/control panels not yet implemented |
+| wind_particles | Animated particle renderer not yet implemented; currently shares sampled wind points |
 
-## Not implemented yet
-
-- MapLibre map view and actual map feature rendering (MapLibre dependency is included, integration remains pending).
-- Conversion of API response schemas into map symbols, clusters, heatmaps, or overlays.
-- CCTV stream playback.
-- Native cloud, wind, rain, and particle raster/tile layers.
-- Public read contracts for `cables`, `sdk_air`, `sdk_naval`, `live_clouds`, `wind`, `rain`, `wind_controls`, `rain_controls`, and `wind_particles`.
-- Location permission, background tracking, and offline caching.
-
-The published API reference currently documents only a subset of the feeds. Before implementing remaining layers, their actual source URLs, schemas, attribution requirements, refresh intervals, and terms must be verified against OSIRIS's web implementation and service documentation.
+The public OSIRIS API documents the data contracts used by the implemented feeds. Unsupported SDK streams and visual controls are not represented as working features. API/provider outages are shown as errors rather than fabricated values.
 
 ## Build locally
 
 Requirements:
 
-- Android Studio with Android SDK Platform 36
+- Android Studio
 - JDK 17
-- Gradle 8.13 (or compatible)
+- Android SDK Platform 36 and Build Tools 36.0.0
+- Gradle 8.13
 
-Open the repository in Android Studio and allow Gradle sync. To build a debug APK from a terminal with Gradle installed:
+Open the repository root in Android Studio and allow Gradle sync. Or run:
 
 ```bash
 gradle :app:assembleDebug
 ```
 
-The APK output path is `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is written to:
 
-GitHub Actions also builds the debug APK on pushes and pull requests to `main`, then uploads it as a workflow artifact.
+`app/build/outputs/apk/debug/app-debug.apk`
+
+Every push or pull request to `main` triggers the Android CI workflow. Successful builds upload an artifact named `osiris-ai-debug-apk` under the repository's Actions page.
+
+## Data, privacy and attribution
+
+This app makes direct HTTPS requests to the OSIRIS public API and the map/tile providers listed in [NOTICE](NOTICE). The API can return public camera metadata; this milestone only plots camera locations and does not play or record camera streams. No API credentials are bundled in the app.
+
+Review the terms, rate limits, privacy requirements and attribution conditions of each provider before distributing a production release.
 
 ## License
 
@@ -61,8 +82,4 @@ Apache License 2.0. See [LICENSE](LICENSE).
 
 ## Contributing
 
-Issues and pull requests are welcome. Include Android version, device model, reproduction steps, and relevant logs. Do not publish API keys, credentials, or private camera URLs.
-
-## Attribution
-
-This is an independent community Android client and is not represented as an official OSIRIS product. OSIRIS website/API availability and terms are controlled by their respective operators. MapLibre and any future basemap/tile providers retain their own licenses and attribution requirements.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Please include device/Android details and reproduction steps in bug reports. Never publish API keys, private camera URLs, or other credentials in issues.
