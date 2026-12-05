@@ -29,6 +29,8 @@ import live.osiris.ai.data.FeedDefinition
 import live.osiris.ai.data.FeedResult
 import live.osiris.ai.data.OsirisApi
 import live.osiris.ai.data.OsirisFeeds
+import live.osiris.ai.data.OsirisSdkStream
+import live.osiris.ai.data.SdkEntity
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -81,6 +83,27 @@ private fun OsirisApp() {
     var lastUpdated by remember { mutableStateOf("Waiting for data") }
     var initialLoadDone by remember { mutableStateOf(false) }
     var lastTransitFetchAt by remember { mutableLongStateOf(0L) }
+    var sdkEntities by remember { mutableStateOf<List<SdkEntity>>(emptyList()) }
+    val sdkStream = remember { OsirisSdkStream() }
+
+    DisposableEffect(sdkStream) {
+        sdkStream.connect(
+            onEntities = { entities -> scope.launch {
+                sdkEntities = entities
+                val airCount = entities.count { it.domain.uppercase() in setOf("AIR", "AIRCRAFT", "AVIATION") }
+                val navalCount = entities.count { it.domain.uppercase() in setOf("SEA", "NAVAL", "MARITIME") }
+                results = results +
+                    ("sdk_air" to FeedResult("sdk_air", true, "$airCount air entities")) +
+                    ("sdk_naval" to FeedResult("sdk_naval", true, "$navalCount naval entities"))
+            } },
+            onStatus = { status -> scope.launch {
+                if (results["sdk_air"] == null) results = results +
+                    ("sdk_air" to FeedResult("sdk_air", true, status)) +
+                    ("sdk_naval" to FeedResult("sdk_naval", true, status))
+            } }
+        )
+        onDispose { sdkStream.close() }
+    }
 
     fun refresh() {
         val bbox = viewport
@@ -122,14 +145,21 @@ private fun OsirisApp() {
         }
     }
 
-    LaunchedEffect(results, map, selected) {
+    LaunchedEffect(results, map, selected, sdkEntities) {
         val currentMap = map ?: return@LaunchedEffect
         val style = currentMap.style ?: return@LaunchedEffect
         OsirisFeeds.all.forEach { feed ->
             if (feed.id == "rain" || feed.id == "live_clouds") return@forEach
             val source = style.getSource("source-" + feed.id) as? GeoJsonSource ?: return@forEach
-            val raw = if (feed.id == "wind_particles") results["wind"]?.raw else results[feed.id]?.raw
-            source.setGeoJson(featureCollection(feed, raw))
+            val collection = when (feed.id) {
+                "sdk_air" -> sdkFeatureCollection(sdkEntities, true)
+                "sdk_naval" -> sdkFeatureCollection(sdkEntities, false)
+                else -> {
+                    val raw = if (feed.id == "wind_particles") results["wind"]?.raw else results[feed.id]?.raw
+                    featureCollection(feed, raw)
+                }
+            }
+            source.setGeoJson(collection)
         }
         val rain = results["rain"]?.raw?.takeIf { it.isJsonObject }?.asJsonObject
         val host = rain?.get("host")?.takeIf { it.isJsonPrimitive }?.asString
@@ -434,6 +464,19 @@ private fun featureCollection(feed: FeedDefinition, raw: JsonElement?): FeatureC
     return FeatureCollection.fromFeatures(features)
 }
 
+private fun sdkFeatureCollection(entities: List<SdkEntity>, air: Boolean): FeatureCollection {
+    val features = entities.filter { entity ->
+        val domain = entity.domain.uppercase()
+        if (air) domain in setOf("AIR", "AIRCRAFT", "AVIATION")
+        else domain in setOf("SEA", "NAVAL", "MARITIME")
+    }.map { entity ->
+        val feature = Feature.fromGeometry(Point.fromLngLat(entity.lng, entity.lat))
+        feature.addStringProperty("title", entity.name)
+        feature.addStringProperty("threat", entity.threat)
+        feature
+    }
+    return FeatureCollection.fromFeatures(features.toTypedArray())
+}
 private fun com.google.gson.JsonObject.number(key: String): Double? =
     get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
 
