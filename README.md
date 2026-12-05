@@ -1,5 +1,7 @@
 # OSIRIS AI for Android
 
+[نسخه فارسی](README.fa.md)
+
 Open-source native Android client for the OSIRIS Intelligence live map.
 
 > **Milestone 0.3.0 — active development.** The app now has a native MapLibre map, selectable map layers, live API clients, and an automated debug-APK build. It is not yet a full one-to-one port of every web feature.
