@@ -50,7 +50,6 @@ import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.visibility
-import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.android.style.sources.TileSet
@@ -140,7 +139,7 @@ private fun OsirisApp() {
         val style = map?.style ?: return@LaunchedEffect
         OsirisFeeds.all.forEach { feed ->
             style.getLayer("layer-" + feed.id)?.setProperties(
-                visibility(if (feed.id in selected) Property.VISIBLE else Property.NONE)
+                visibility(if (feed.id in selected) "visible" else "none")
             )
         }
     }
@@ -340,7 +339,7 @@ private fun OsirisMap(
                             if (feed.id == "rain" || feed.id == "live_clouds") return@forEach
                             val sourceId = "source-" + feed.id
                             val layerId = "layer-" + feed.id
-                            style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyArray())))
+                            style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyArray<Feature>())))
                             if (feed.id == "cables") {
                                 style.addLayer(LineLayer(layerId, sourceId).withProperties(lineColor("#E6C86E"), lineWidth(1.4f), lineOpacity(0.85f)))
                             } else {
