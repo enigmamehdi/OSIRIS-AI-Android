@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +41,8 @@ import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.visibility
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -68,6 +71,8 @@ private fun OsirisApp() {
     var viewport by remember { mutableStateOf<String?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var lastUpdated by remember { mutableStateOf("Waiting for data") }
+    var initialLoadDone by remember { mutableStateOf(false) }
+    var lastTransitFetchAt by remember { mutableLongStateOf(0L) }
 
     fun refresh() {
         val bbox = viewport
@@ -84,9 +89,28 @@ private fun OsirisApp() {
     }
 
     LaunchedEffect(viewport) {
-        if (viewport != null && "transit" in selected && results["transit"] == null) {
-            val result = api.fetch(OsirisFeeds.all.first { it.id == "transit" }, viewport)
+        val box = viewport ?: return@LaunchedEffect
+        if (!initialLoadDone) {
+            initialLoadDone = true
+            val initialFeeds = OsirisFeeds.all.filter { it.id in selected }
+            val fetched = initialFeeds.map { feed -> async { feed.id to api.fetch(feed, box) } }.awaitAll()
+            results = results + fetched.toMap()
+            lastUpdated = "Initial data loaded"
+            lastTransitFetchAt = System.currentTimeMillis()
+        } else if ("transit" in selected && System.currentTimeMillis() - lastTransitFetchAt >= 20_000L) {
+            delay(700)
+            val result = api.fetch(OsirisFeeds.all.first { it.id == "transit" }, box)
             results = results + ("transit" to result)
+            lastTransitFetchAt = System.currentTimeMillis()
+        }
+    }
+
+    LaunchedEffect(selected, map) {
+        val style = map?.style ?: return@LaunchedEffect
+        OsirisFeeds.all.forEach { feed ->
+            style.getLayer("layer-" + feed.id)?.setProperties(
+                visibility(if (feed.id in selected) Property.VISIBLE else Property.NONE)
+            )
         }
     }
 
