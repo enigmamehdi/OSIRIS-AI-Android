@@ -36,14 +36,21 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.style.Style
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.PropertyFactory.circleColor
 import org.maplibre.android.style.layers.PropertyFactory.circleOpacity
 import org.maplibre.android.style.layers.PropertyFactory.circleRadius
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeColor
 import org.maplibre.android.style.layers.PropertyFactory.circleStrokeWidth
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
+import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.RasterSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
@@ -118,8 +125,23 @@ private fun OsirisApp() {
         val currentMap = map ?: return@LaunchedEffect
         val style = currentMap.style ?: return@LaunchedEffect
         OsirisFeeds.all.forEach { feed ->
-            val source = style.getSource("source-${feed.id}") as? GeoJsonSource ?: return@forEach
-            source.setGeoJson(featureCollection(feed, results[feed.id]?.raw))
+            if (feed.id == "rain" || feed.id == "live_clouds") return@forEach
+            val source = style.getSource("source-" + feed.id) as? GeoJsonSource ?: return@forEach
+            val raw = if (feed.id == "wind_particles") results["wind"]?.raw else results[feed.id]?.raw
+            source.setGeoJson(featureCollection(feed, raw))
+        }
+        val rain = results["rain"]?.raw?.takeIf { it.isJsonObject }?.asJsonObject
+        val host = rain?.get("host")?.takeIf { it.isJsonPrimitive }?.asString
+        val frames = rain?.getAsJsonArray("frames")
+        val latestPath = frames?.lastOrNull()?.asJsonObject?.get("path")?.asString
+        if (!host.isNullOrBlank() && !latestPath.isNullOrBlank()) {
+            runCatching {
+                if (style.getLayer("layer-rain") != null) style.removeLayer("layer-rain")
+                if (style.getSource("source-rain") != null) style.removeSource("source-rain")
+                val tile = host.trimEnd('/') + latestPath + "/256/{z}/{x}/{y}/2/1_1.png"
+                style.addSource(RasterSource("source-rain", 256, arrayOf(tile)))
+                style.addLayer(RasterLayer("layer-rain", "source-rain").withProperties(rasterOpacity(0.72f)))
+            }
         }
     }
 
@@ -278,27 +300,36 @@ private fun OsirisMap(
                 view.getMapAsync { map ->
                     map.setStyle(Style.Builder().fromUri(MAP_STYLE)) { style ->
                         OsirisFeeds.all.forEach { feed ->
-                            val sourceId = "source-${feed.id}"
-                            val layerId = "layer-${feed.id}"
+                            if (feed.id == "rain" || feed.id == "live_clouds") return@forEach
+                            val sourceId = "source-" + feed.id
+                            val layerId = "layer-" + feed.id
                             style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromFeatures(emptyArray())))
-                            val color = when (feed.id) {
-                                "earthquakes" -> "#FFB347"
-                                "fires" -> "#FF5B45"
-                                "weather" -> "#42C8FF"
-                                "cctv_previews" -> "#C084FC"
-                                "transit" -> "#49F5A5"
-                                else -> "#8B9AA8"
-                            }
-                            style.addLayer(
-                                CircleLayer(layerId, sourceId).withProperties(
-                                    circleColor(color),
-                                    circleRadius(5.0f),
-                                    circleOpacity(0.9f),
-                                    circleStrokeColor("#071018"),
-                                    circleStrokeWidth(1.0f)
+                            if (feed.id == "cables") {
+                                style.addLayer(LineLayer(layerId, sourceId).withProperties(lineColor("#E6C86E"), lineWidth(1.4f), lineOpacity(0.85f)))
+                            } else {
+                                val color = when (feed.id) {
+                                    "earthquakes" -> "#FFB347"
+                                    "fires" -> "#FF5B45"
+                                    "weather" -> "#42C8FF"
+                                    "cctv_previews" -> "#C084FC"
+                                    "transit" -> "#49F5A5"
+                                    "wind", "wind_particles" -> "#E8F3FF"
+                                    else -> "#8B9AA8"
+                                }
+                                style.addLayer(
+                                    CircleLayer(layerId, sourceId).withProperties(
+                                        circleColor(color),
+                                        circleRadius(if (feed.id == "wind_particles") 1.8f else 5.0f),
+                                        circleOpacity(if (feed.id == "wind_particles") 0.55f else 0.9f),
+                                        circleStrokeColor("#071018"),
+                                        circleStrokeWidth(1.0f)
+                                    )
                                 )
-                            )
+                            }
                         }
+                        val cloudsUrl = "https://nowcoast.noaa.gov/geoserver/satellite/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=global_longwave_imagery_mosaic&STYLES=&FORMAT=image/png&TRANSPARENT=true&WIDTH=256&HEIGHT=256&CRS=EPSG:3857&BBOX={bbox-epsg-3857}"
+                        style.addSource(RasterSource("source-live_clouds", 256, arrayOf(cloudsUrl)))
+                        style.addLayer(RasterLayer("layer-live_clouds", "source-live_clouds").withProperties(rasterOpacity(0.42f)))
                         map.cameraPosition = CameraPosition.Builder()
                             .target(LatLng(25.0, 5.0))
                             .zoom(1.8)
@@ -342,6 +373,10 @@ private fun OsirisMap(
 }
 
 private fun featureCollection(feed: FeedDefinition, raw: JsonElement?): FeatureCollection {
+    if (feed.id == "cables" && raw != null) {
+        return runCatching { FeatureCollection.fromJson(raw.toString()) }
+            .getOrElse { FeatureCollection.fromFeatures(emptyArray()) }
+    }
     val objectValue = raw?.takeIf { it.isJsonObject }?.asJsonObject
     val arrayName = when (feed.id) {
         "earthquakes" -> "earthquakes"
@@ -350,6 +385,32 @@ private fun featureCollection(feed: FeedDefinition, raw: JsonElement?): FeatureC
         "cctv_previews" -> "cameras"
         "transit" -> "vehicles"
         else -> null
+    }
+    if (feed.id == "wind" || feed.id == "wind_particles") {
+        val ni = objectValue?.get("ni")?.asInt ?: 0
+        val nj = objectValue?.get("nj")?.asInt ?: 0
+        val la1 = objectValue?.get("la1")?.asDouble ?: 0.0
+        val lo1 = objectValue?.get("lo1")?.asDouble ?: 0.0
+        val dx = objectValue?.get("dx")?.asDouble ?: 1.0
+        val dy = objectValue?.get("dy")?.asDouble ?: 1.0
+        val u = objectValue?.getAsJsonArray("u")
+        val v = objectValue?.getAsJsonArray("v")
+        if (ni > 0 && nj > 0 && u != null && v != null) {
+            val sampled = ArrayList<Feature>()
+            for (j in 0 until nj step 8) for (i in 0 until ni step 8) {
+                val index = j * ni + i
+                if (index >= u.size() || index >= v.size()) continue
+                val lat = la1 - j * dy
+                var lng = lo1 + i * dx
+                while (lng > 180.0) lng -= 360.0
+                while (lng < -180.0) lng += 360.0
+                if (lat !in -85.0..85.0) continue
+                val feature = Feature.fromGeometry(Point.fromLngLat(lng, lat))
+                feature.addNumberProperty("speed", kotlin.math.hypot(u[index].asDouble, v[index].asDouble) / 10.0)
+                sampled.add(feature)
+            }
+            return FeatureCollection.fromFeatures(sampled.toTypedArray())
+        }
     }
     val rows = if (arrayName != null) objectValue?.getAsJsonArray(arrayName) else null
     val features = rows?.mapNotNull { item ->
