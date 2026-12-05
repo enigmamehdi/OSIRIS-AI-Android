@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest an improvement or a new native map layer.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Data source and attribution
+      description: If this concerns a live layer, include its public API documentation and licensing details.
+    validations:
+      required: false
