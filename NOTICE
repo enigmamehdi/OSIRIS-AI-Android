@@ -1,0 +1,15 @@
+OSIRIS AI for Android
+
+This project is an independent, community-developed Android client. It is not an official OSIRIS product and is not endorsed by the OSIRIS website operators.
+
+Third-party services and data:
+- OSIRIS Intelligence API and public static data: https://www.osirisai.live/docs
+- MapLibre Native Android SDK: https://maplibre.org/
+- CARTO basemap style and tiles: https://carto.com/
+- NOAA/NESDIS satellite imagery (cloud layer): https://nowcoast.noaa.gov/
+- NOAA GFS wind data: https://www.nco.ncep.noaa.gov/pmb/products/gfs/
+- RainViewer radar tiles: https://www.rainviewer.com/
+- USGS earthquake data: https://earthquake.usgs.gov/
+- NASA FIRMS active fire data: https://firms.modaps.eosdis.nasa.gov/
+
+Each provider retains its own terms, attribution requirements, and availability controls. Consult the provider documentation before redistributing data or shipping a production release.
